@@ -1,14 +1,14 @@
 # Container image for AWS Lambda. PyTorch plus BART exceeds Lambda's 250 MB zip limit;
 # container images allow up to 10 GB.
-FROM public.ecr.aws/lambda/python:3.11
+FROM public.ecr.aws/lambda/python:3.12
 RUN pip install --no-cache-dir torch==2.3.0 --index-url https://download.pytorch.org/whl/cpu
 COPY requirements.txt .
-RUN grep -v -E '^(torch|pytest|moto|pyarrow|gunicorn|yt-dlp)' requirements.txt > runtime.txt \
+RUN grep -v -E '^(torch|pytest|moto|pyarrow|gunicorn|yt-dlp|bert-score|flask|pandas)' requirements.txt > runtime.txt \
     && pip install --no-cache-dir -r runtime.txt
 # Bake models in: Lambda's file system is read-only outside /tmp
 ENV HF_HOME=/opt/hf NLTK_DATA=/opt/nltk_data
 RUN python -c "from huggingface_hub import snapshot_download as d; d('facebook/bart-large-cnn', allow_patterns=['*.json','*.txt','model.safetensors'])" \
-    && python -m nltk.downloader -d /opt/nltk_data punkt stopwords
+    && python -m nltk.downloader -d /opt/nltk_data punkt punkt_tab stopwords
 ENV HF_HUB_OFFLINE=1
 COPY summarize.py router.py ./
 COPY extractive extractive

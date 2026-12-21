@@ -156,16 +156,9 @@ def _write_to_s3(message_id: str, result: dict) -> None:
         logger.debug("RESULTS_BUCKET not set. Skipping S3 write.")
         return
 
-    try:
-        import boto3
-        s3 = boto3.client("s3")
-        key = f"results/{message_id}.json"
-        s3.put_object(
-            Bucket=bucket,
-            Key=key,
-            Body=json.dumps(result),
-            ContentType="application/json",
-        )
-        logger.info(f"Result written to s3://{bucket}/{key}")
-    except Exception as exc:
-        logger.warning(f"S3 write failed for {message_id}: {exc}")
+    # Errors propagate so SQS retries the message; swallowing them would lose the result.
+    import boto3
+    key = f"results/{message_id}.json"
+    boto3.client("s3").put_object(
+        Bucket=bucket, Key=key, Body=json.dumps(result), ContentType="application/json")
+    logger.info(f"Result written to s3://{bucket}/{key}")

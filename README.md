@@ -42,8 +42,17 @@ curl -X POST http://localhost:5000/summarize -H "Content-Type: application/json"
 
 ## Deploy
 
-BART and PyTorch exceed Lambda's 250 MB zip limit, so build the container image in `Dockerfile.lambda`, push it to ECR,
-and create the function from it. The SQS worker needs `QUEUE_URL` and `RESULTS_BUCKET`.
+`infra/deploy.sh` builds the container image, pushes it to ECR, and creates the queue, dead-letter queue, Lambda function,
+and results bucket. Then test it with a small batch, and remove it when done:
+
+```bash
+./infra/deploy.sh
+python -m benchmarks.aws_batch --items 20 --mode hybrid
+./infra/teardown.sh
+```
+
+Concurrency is capped at 5 to limit cost. BART and PyTorch exceed Lambda's 250 MB zip limit, so `deploy.sh` in the root
+only suits an extractive-only build.
 
 ## Background
 

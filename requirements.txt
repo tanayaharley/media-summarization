@@ -2,7 +2,7 @@
 # Install: pip install -r requirements.txt
 
 # Core NLP
-nltk==3.8.1
+nltk==3.9.1
 transformers==4.41.2
 torch==2.3.0                  # CPU build; use torch+cu121 for GPU
 sentencepiece==0.2.0          # Required by some HuggingFace tokenizers

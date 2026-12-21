@@ -5,3 +5,4 @@ __pycache__/
 benchmarks/data/
 lambda_package*
 .env*
+.venv-aws/

@@ -1,0 +1,79 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Media summarization batch pipeline (SQS -> Lambda container -> S3)
+
+Parameters:
+  ImageUri:
+    Type: String
+  MemoryMb:
+    Type: Number
+    Default: 3008   # new AWS accounts are often capped here
+  MaxConcurrency:
+    Type: Number
+    Default: 5      # cost guard: at most this many Lambdas at once
+    MinValue: 2
+
+Resources:
+  Results:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - {Id: expire, Status: Enabled, ExpirationInDays: 14}
+  DeadLetters:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+  Jobs:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 1800   # 6x the function timeout
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetters.Arn
+        maxReceiveCount: 3
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaSQSQueueExecutionRole"
+      Policies:
+        - PolicyName: write-results
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "s3:PutObject", Resource: !Sub "${Results.Arn}/results/*"}
+  Summarizer:
+    Type: AWS::Lambda::Function
+    Properties:
+      PackageType: Image
+      Code: {ImageUri: !Ref ImageUri}
+      Architectures: [arm64]
+      MemorySize: !Ref MemoryMb
+      Timeout: 300
+      Role: !GetAtt Role.Arn
+      Environment:
+        Variables: {RESULTS_BUCKET: !Ref Results}
+  Trigger:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt Jobs.Arn
+      FunctionName: !Ref Summarizer
+      BatchSize: 1            # BART on ~2 vCPUs is slow; one item per call avoids timeouts
+      FunctionResponseTypes: [ReportBatchItemFailures]
+      ScalingConfig: {MaximumConcurrency: !Ref MaxConcurrency}
+
+Outputs:
+  QueueUrl: {Value: !Ref Jobs}
+  DeadLetterUrl: {Value: !Ref DeadLetters}
+  Bucket: {Value: !Ref Results}
+  FunctionName: {Value: !Ref Summarizer}

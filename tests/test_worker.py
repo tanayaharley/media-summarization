@@ -58,3 +58,11 @@ def test_long_raw_text_is_accepted():
     long_text = "A pasted article sentence. " * 500
     assert load_input(long_text) == (long_text, "document")
     assert load_input(long_text + ".txt")[1] == "document"
+
+
+@mock_aws
+def test_lambda_retries_when_result_cannot_be_saved(monkeypatch):
+    monkeypatch.setenv("RESULTS_BUCKET", "missing-bucket")
+    record = {"messageId": "m", "body": json.dumps({"input": TEXT, "mode": "extractive"})}
+    assert lambda_handler.handler({"Records": [record]}, None) == {
+        "batchItemFailures": [{"itemIdentifier": "m"}]}
