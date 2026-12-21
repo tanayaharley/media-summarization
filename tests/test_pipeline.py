@@ -30,7 +30,9 @@ Researchers continue to improve these models, pushing ROUGE scores higher with e
 The challenge of hallucination remains an active research area across the field.
 """.strip()
 
-LONG_TEXT = (MEDIUM_TEXT + " ") * 6  # Simulate a long document
+assert len(MEDIUM_TEXT.split()) < 200
+MEDIUM_DOC = (MEDIUM_TEXT + " ") * 2   # 200-800 words
+LONG_TEXT = (MEDIUM_TEXT + " ") * 8    # > 800 words
 
 
 # ------------------------------------------------------------------ #
@@ -88,7 +90,7 @@ class TestContentRouter:
         assert decision["mode"] == "extractive"
 
     def test_medium_document_routes_hybrid(self):
-        decision = self.router.route(MEDIUM_TEXT, content_type="document")
+        decision = self.router.route(MEDIUM_DOC, content_type="document")
         assert decision["mode"] == "hybrid"
 
     def test_long_document_routes_hybrid(self):

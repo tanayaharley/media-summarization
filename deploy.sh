@@ -2,6 +2,8 @@
 # ============================================================
 # deploy.sh — Package and deploy to AWS Lambda
 # ============================================================
+# NOTE: this zip path only fits Lambda's 250 MB limit for an extractive-only build.
+#       For the hybrid / BART modes, build Dockerfile.lambda and deploy the image.
 # Usage:
 #   ./deploy.sh                  # deploy to default function name
 #   ./deploy.sh my-function      # deploy to a specific Lambda function

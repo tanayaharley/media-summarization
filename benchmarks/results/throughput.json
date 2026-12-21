@@ -1,0 +1,9 @@
+{
+  "items": 10000,
+  "malformed_items_injected": 20,
+  "succeeded": 9980,
+  "failed": 20,
+  "results_in_s3": 9980,
+  "elapsed_seconds": 458.4,
+  "items_per_second": 21.8
+}

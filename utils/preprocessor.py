@@ -12,7 +12,15 @@ Handles:
 
 import re
 import unicodedata
+
+import nltk
 from nltk.tokenize import sent_tokenize
+
+for _resource in ("punkt", "punkt_tab"):
+    try:
+        nltk.data.find(f"tokenizers/{_resource}")
+    except LookupError:
+        nltk.download(_resource, quiet=True)
 
 
 class TextPreprocessor:

@@ -30,3 +30,5 @@ numpy==1.26.4
 # Development / testing
 pytest==8.2.0
 pytest-cov==5.0.0
+moto[s3,sqs,cloudwatch]>=5.0    # Local AWS simulation for tests and benchmarks
+pyarrow>=16                   # Benchmark dataset loading

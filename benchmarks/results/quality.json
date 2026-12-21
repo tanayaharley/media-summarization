@@ -1,0 +1,41 @@
+{
+  "articles": 60,
+  "systems": {
+    "extractive_30pct": {
+      "rouge_1": 0.3035083333333333,
+      "rouge_2": 0.1489166666666667,
+      "rouge_l": 0.20620500000000005,
+      "mean_words": 177.6,
+      "word_reduction": 0.6998363841363491,
+      "seconds_per_item": 0.013281949361165364
+    },
+    "extractive_3_sentences": {
+      "rouge_1": 0.3765016666666666,
+      "rouge_2": 0.1664983333333333,
+      "rouge_l": 0.25182000000000004,
+      "mean_words": 68.11666666666666,
+      "word_reduction": 0.8601832959342702,
+      "seconds_per_item": 0.012602901458740235
+    },
+    "hybrid": {
+      "rouge_1": 0.4247366666666667,
+      "rouge_2": 0.21609166666666668,
+      "rouge_l": 0.3170783333333334,
+      "mean_words": 46.766666666666666,
+      "word_reduction": 0.9084541927892293,
+      "seconds_per_item": 2.421371599038442,
+      "rouge_l_gain_vs_extractive_30pct": 0.5376849898563727,
+      "rouge_l_gain_vs_extractive_3_sentences": 0.2591467450295184
+    },
+    "abstractive": {
+      "rouge_1": 0.4392833333333333,
+      "rouge_2": 0.23148666666666665,
+      "rouge_l": 0.3210516666666667,
+      "mean_words": 51.166666666666664,
+      "word_reduction": 0.8952938627598162,
+      "seconds_per_item": 2.5350536624590556,
+      "rouge_l_gain_vs_extractive_30pct": 0.5569538404338721,
+      "rouge_l_gain_vs_extractive_3_sentences": 0.27492521112964274
+    }
+  }
+}

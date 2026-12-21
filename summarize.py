@@ -34,7 +34,8 @@ def load_input(input_source: str) -> tuple[str, str]:
         return text, "video"
 
     path = Path(input_source)
-    if path.exists() and path.suffix == ".txt":
+    # Check the suffix first: exists() raises "File name too long" on pasted article text.
+    if path.suffix == ".txt" and len(input_source) < 1024 and path.exists():
         logger.info(f"Loading text file: {path}")
         return path.read_text(encoding="utf-8"), "document"
 

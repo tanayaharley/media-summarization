@@ -12,12 +12,14 @@ long-form content without truncation artifacts.
 
 import logging
 import os
+import threading
 from typing import Optional
 
 logger = logging.getLogger(__name__)
 
 # Lazy-load the model so Lambda cold starts aren't blocked by imports
 _pipeline = None
+_lock = threading.RLock()
 
 MODEL_NAME = os.getenv("SUMMARIZATION_MODEL", "facebook/bart-large-cnn")
 
@@ -27,34 +29,29 @@ MAX_CHUNK_WORDS = 700
 CHUNK_OVERLAP_WORDS = 50
 
 
-def _get_pipeline():
-    """Lazy-initialize the HuggingFace summarization pipeline."""
+def _get_model():
+    """Lazy-load (tokenizer, model, device).
+
+    Uses the model classes directly: the "summarization" pipeline task was removed
+    in transformers 5.
+    """
     global _pipeline
-    if _pipeline is None:
-        try:
-            from transformers import pipeline as hf_pipeline
-            logger.info(f"Loading summarization model: {MODEL_NAME}")
-            _pipeline = hf_pipeline(
-                "summarization",
-                model=MODEL_NAME,
-                tokenizer=MODEL_NAME,
-                # Use GPU if available, otherwise CPU
-                device=_get_device(),
-            )
-            logger.info("Model loaded successfully.")
-        except Exception as exc:
-            logger.error(f"Failed to load model {MODEL_NAME}: {exc}")
-            raise
+    with _lock:  # the SQS worker calls this from several threads
+        if _pipeline is None:
+            from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+            device = _get_device()
+            logger.info(f"Loading summarization model: {MODEL_NAME} on {device}")
+            model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_NAME)
+            model = model.float() if device == "cpu" else model.half()
+            _pipeline = (AutoTokenizer.from_pretrained(MODEL_NAME), model.to(device).eval(), device)
     return _pipeline
 
 
-def _get_device() -> int:
-    """Return GPU device index if CUDA is available, else -1 (CPU)."""
-    try:
-        import torch
-        return 0 if torch.cuda.is_available() else -1
-    except ImportError:
-        return -1
+def _get_device() -> str:
+    import torch
+    if torch.cuda.is_available():
+        return "cuda"
+    return "mps" if torch.backends.mps.is_available() else "cpu"
 
 
 class TransformerAbstractiveSummarizer:
@@ -106,27 +103,22 @@ class TransformerAbstractiveSummarizer:
     # ------------------------------------------------------------------ #
 
     def _summarize_chunk(self, text: str, max_length: int = 256) -> str:
-        pipe = _get_pipeline()
-        # min_length: avoid degenerate one-word summaries
-        min_length = min(30, max(10, max_length // 4))
-        try:
-            result = pipe(
-                text,
+        # Errors propagate on purpose. Returning the first few input sentences instead
+        # would hide a broken model behind a plausible-looking "abstractive" summary.
+        import torch
+        tokenizer, model, device = _get_model()
+        inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=1024).to(device)
+        with _lock, torch.inference_mode():
+            ids = model.generate(
+                **inputs,
                 max_length=max_length,
-                min_length=min_length,
-                do_sample=False,      # greedy / beam search for reproducibility
+                min_length=min(30, max(10, max_length // 4)),
+                do_sample=False,      # beam search for reproducibility
                 num_beams=4,
                 length_penalty=2.0,   # favour longer, more informative outputs
                 early_stopping=True,
-                truncation=True,
             )
-            return result[0]["summary_text"].strip()
-        except Exception as exc:
-            logger.warning(f"Abstractive summarization failed for chunk: {exc}")
-            # Graceful fallback: return first 3 sentences of input
-            from nltk.tokenize import sent_tokenize
-            sentences = sent_tokenize(text)
-            return " ".join(sentences[:3])
+        return " ".join(tokenizer.decode(ids[0], skip_special_tokens=True).split())
 
     def _split_into_chunks(self, words: list[str]) -> list[str]:
         """

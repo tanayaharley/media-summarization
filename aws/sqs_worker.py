@@ -52,10 +52,9 @@ MAX_WORKERS = int(os.getenv("MAX_WORKERS", 4))
 VISIBILITY_TIMEOUT = int(os.getenv("VISIBILITY_TIMEOUT", 300))
 AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
 
-# Exponential backoff for empty-queue polling
-_INITIAL_WAIT = 2
-_MAX_WAIT = 60
-_BACKOFF_MULTIPLIER = 2
+# Long-poll seconds per receive, and how many empty polls in a row mean "drained"
+POLL_SECONDS = int(os.getenv("POLL_SECONDS", 10))
+MAX_EMPTY_POLLS = int(os.getenv("MAX_EMPTY_POLLS", 3))
 
 
 # ------------------------------------------------------------------ #
@@ -123,7 +122,7 @@ class SQSWorker:
 
         stats = BatchStats()
         start_time = time.time()
-        wait_seconds = _INITIAL_WAIT
+        empty_polls = 0
         processed_this_run = 0
 
         logger.info(
@@ -140,13 +139,12 @@ class SQSWorker:
                 messages = self._receive_messages()
 
                 if not messages:
-                    logger.debug(f"Queue empty. Backing off {wait_seconds}s.")
-                    time.sleep(wait_seconds)
-                    wait_seconds = min(wait_seconds * _BACKOFF_MULTIPLIER, _MAX_WAIT)
+                    empty_polls += 1
+                    if empty_polls >= MAX_EMPTY_POLLS:
+                        logger.info("Queue drained. Stopping.")
+                        break
                     continue
-
-                # Reset backoff on successful receive
-                wait_seconds = _INITIAL_WAIT
+                empty_polls = 0
 
                 logger.info(f"Received {len(messages)} messages. Processing in parallel.")
                 futures = {
@@ -223,7 +221,7 @@ class SQSWorker:
                 QueueUrl=QUEUE_URL,
                 MaxNumberOfMessages=min(BATCH_SIZE, 10),
                 VisibilityTimeout=VISIBILITY_TIMEOUT,
-                WaitTimeSeconds=10,  # Long polling — reduces empty-receive API calls
+                WaitTimeSeconds=POLL_SECONDS,  # Long polling — reduces empty-receive API calls
             )
             return response.get("Messages", [])
         except ClientError as exc:
