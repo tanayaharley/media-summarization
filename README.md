@@ -54,8 +54,12 @@ python -m benchmarks.aws_batch --items 20 --mode hybrid
 Concurrency is capped at 5 to limit cost. BART and PyTorch exceed Lambda's 250 MB zip limit, so `deploy.sh` in the root
 only suits an extractive-only build.
 
-## Background
+## Project history
 
-Related paper: *Media Summarization: Maximizing Efficiency and Productivity*, International Journal of Innovative
-Research in Technology, Vol. 10, Issue 8, 2024. This repository began as a fork of
-[rudresh2508/Media_summarization](https://github.com/rudresh2508/Media_summarization).
+| When | What |
+|---|---|
+| Apr 2024 | Original pipeline co-developed with [rudresh2508](https://github.com/rudresh2508) and published as *Media Summarization: Maximizing Efficiency and Productivity*, International Journal of Innovative Research in Technology (IJIRT), Vol. 10, Issue 8, 2024. Original code: [rudresh2508/Media_summarization](https://github.com/rudresh2508/Media_summarization). |
+| May 2026 | Rebuilt as a production-style pipeline: hybrid extractive-abstractive routing, ROUGE-L evaluation, SQS batch worker. |
+| Dec 2026 | Fixed long-text handling, added benchmarks against an extractive baseline, AWS-simulated (moto) batch tests and a tested Lambda container image. |
+
+The April 2024 commits are linked into this repository's history with their original authors and dates.
